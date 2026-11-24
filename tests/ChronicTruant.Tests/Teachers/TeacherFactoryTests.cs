@@ -1,8 +1,6 @@
 using ChronicTruant.History;
-using ChronicTruant.Simulation;
 using ChronicTruant.Teachers;
 using ChronicTruant.Tests.Fakes;
-using Microsoft.Extensions.Options;
 
 namespace ChronicTruant.Tests;
 
@@ -10,7 +8,7 @@ public class TeacherFactoryTests
 {
     private static TeacherFactory CreateFactory(QueueRandom random)
     {
-        return new TeacherFactory(random, Options.Create(new SimulationOptions()));
+        return new TeacherFactory(random, randomRuleAskProbability: 0.5);
     }
 
     [Fact]

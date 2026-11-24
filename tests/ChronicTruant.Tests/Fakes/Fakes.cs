@@ -65,15 +65,7 @@ public class RecordingWriter : IWriter
     {
     }
 
-    public void WriteSemesterStarted(int semesterId)
-    {
-    }
-
-    public void WriteSemesterResumed(int semesterId, int completedDays, int totalPleasure)
-    {
-    }
-
-    public void WriteNothingToResume()
+    public void WriteSemesterStarted(Guid semesterId)
     {
     }
 
@@ -82,11 +74,13 @@ public class RecordingWriter : IWriter
         Finished = progress;
     }
 
-    public void WriteDatabaseUnavailable(string error)
+    public void WriteServiceUnavailable(string error)
     {
+        ServiceError = error;
     }
 
     public SimulationProgress? Finished { get; private set; }
+    public string? ServiceError { get; private set; }
 }
 
 public class FakeLifetime : IHostApplicationLifetime

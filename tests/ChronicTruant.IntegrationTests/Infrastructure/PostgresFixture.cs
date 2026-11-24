@@ -1,20 +1,17 @@
-using ChronicTruant.Persistence;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
+using ChronicTruant.HistoryService;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
 namespace ChronicTruant.IntegrationTests.Infrastructure;
 
 /// <summary>
-/// Один контейнер PostgreSQL на класс тестов. Каждый тест получает свою чистую базу,
+/// Один контейнер PostgreSQL на класс тестов. Каждый сервис истории получает свою чистую базу,
 /// поэтому тесты не видят данных друг друга.
 /// </summary>
 public class PostgresFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-        .WithImage("postgres:17")
-        .Build();
+    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17").Build();
 
     public Task InitializeAsync()
     {
@@ -26,22 +23,15 @@ public class PostgresFixture : IAsyncLifetime
         return _container.DisposeAsync().AsTask();
     }
 
-    public EfSemesterStore CreateStore()
+    /// <summary>Сервис истории в памяти процесса теста (настоящий HTTP-конвейер), с отдельной базой.</summary>
+    public WebApplicationFactory<HistoryServiceMarker> CreateHistoryService()
     {
         NpgsqlConnectionStringBuilder connection = new(_container.GetConnectionString())
         {
             Database = $"test_{Guid.NewGuid():N}"
         };
 
-        DbContextOptionsBuilder<ChronicTruantDbContext> options = new();
-        PersistenceSetup.Configure(options, connection.ConnectionString);
-
-        PooledDbContextFactory<ChronicTruantDbContext> factory = new(options.Options);
-        using (ChronicTruantDbContext db = factory.CreateDbContext())
-        {
-            db.Database.Migrate();
-        }
-
-        return new EfSemesterStore(factory);
+        return new WebApplicationFactory<HistoryServiceMarker>()
+            .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:History", connection.ConnectionString));
     }
 }

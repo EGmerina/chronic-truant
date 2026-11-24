@@ -6,6 +6,7 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Testcontainers.PostgreSql" Version="4.16.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -13,7 +14,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/ChronicTruant/ChronicTruant.csproj" />
+    <ProjectReference Include="../../src/ChronicTruant.HistoryService/ChronicTruant.HistoryService.csproj" />
+    <ProjectReference Include="../../src/ChronicTruant.Student/ChronicTruant.Student.csproj" />
+    <ProjectReference Include="../../src/ChronicTruant.TeacherService/ChronicTruant.TeacherService.csproj" />
   </ItemGroup>
 
   <ItemGroup>

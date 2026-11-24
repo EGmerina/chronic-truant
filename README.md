@@ -62,9 +62,15 @@
 Студент по-прежнему вызывает Преподавателя по HTTP (иду/прогуливаю → результат сразу). Запись в Сервис Истории Преподаватель делает не напрямую, а кладёт результат («предмет, день, спросили или нет») в очередь — оттуда его асинхронно забирает Сервис Истории. Обратное чтение («что было вчера по предмету X») у Преподавателя остаётся синхронным вызовом к Сервису Истории — но раз запись идёт асинхронно через очередь, нужен механизм, гарантирующий, что к моменту такого чтения данные за вчерашний день в Сервисе Истории уже точно есть.
 
 
-База данных (нужен Docker): docker compose up -d
-запуск проекта, новый семестр: dotnet run --project src/ChronicTruant -- --mode new
-запуск проекта, продолжить незавершённый: dotnet run --project src/ChronicTruant -- --mode continue
+Структура (лаба 5):
+- src/ChronicTruant.Core — общие типы: предметы, история, правила преподавателей, стратегии, HTTP-контракты
+- src/ChronicTruant.HistoryService — сервис истории (порт 5100), хранит записи в PostgreSQL
+- src/ChronicTruant.TeacherService — сервис преподавателя, запускается 6 раз (порты 5101–5106, по предмету)
+- src/ChronicTruant.Student — студент, консольный клиент
+
+запуск сервисов (PostgreSQL, история, 6 преподавателей; нужен Docker): docker compose up -d --build
+запуск студента: dotnet run --project src/ChronicTruant.Student
+остановка сервисов: docker compose down
 запуск тестов (интеграционным тестам нужен Docker, базу они поднимают сами): dotnet test
 только unit-тесты: dotnet test tests/ChronicTruant.Tests
-новая миграция после изменения сущностей: dotnet tool restore && dotnet ef migrations add <Имя> --project src/ChronicTruant --output-dir Persistence/Migrations
+новая миграция истории: dotnet tool restore && dotnet ef migrations add <Имя> --project src/ChronicTruant.HistoryService --output-dir Storage/Migrations

@@ -1,4 +1,14 @@
-# Локальная база для разработки: docker compose up -d
+# Все сервисы лабы 5: docker compose up -d --build
+# Студент запускается отдельно: dotnet run --project src/ChronicTruant.Student
+
+x-teacher: &teacher
+  build:
+    context: .
+    dockerfile: src/ChronicTruant.TeacherService/Dockerfile
+  image: chronic-truant-teacher
+  depends_on:
+    - history
+
 services:
   postgres:
     image: postgres:17
@@ -10,6 +20,72 @@ services:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chronic_truant"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  history:
+    build:
+      context: .
+      dockerfile: src/ChronicTruant.HistoryService/Dockerfile
+    image: chronic-truant-history
+    environment:
+      ConnectionStrings__History: "Host=postgres;Port=5432;Database=history;Username=chronic_truant;Password=chronic_truant"
+    ports:
+      - "5100:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  teacher-calculus:
+    <<: *teacher
+    environment:
+      Teacher__Subject: Calculus
+      Teacher__HistoryServiceUrl: http://history:8080
+    ports:
+      - "5101:8080"
+
+  teacher-linear-algebra:
+    <<: *teacher
+    environment:
+      Teacher__Subject: LinearAlgebra
+      Teacher__HistoryServiceUrl: http://history:8080
+    ports:
+      - "5102:8080"
+
+  teacher-discrete-math:
+    <<: *teacher
+    environment:
+      Teacher__Subject: DiscreteMath
+      Teacher__HistoryServiceUrl: http://history:8080
+    ports:
+      - "5103:8080"
+
+  teacher-programming:
+    <<: *teacher
+    environment:
+      Teacher__Subject: Programming
+      Teacher__HistoryServiceUrl: http://history:8080
+    ports:
+      - "5104:8080"
+
+  teacher-physics:
+    <<: *teacher
+    environment:
+      Teacher__Subject: Physics
+      Teacher__HistoryServiceUrl: http://history:8080
+    ports:
+      - "5105:8080"
+
+  teacher-english:
+    <<: *teacher
+    environment:
+      Teacher__Subject: English
+      Teacher__HistoryServiceUrl: http://history:8080
+    ports:
+      - "5106:8080"
 
 volumes:
   postgres-data:

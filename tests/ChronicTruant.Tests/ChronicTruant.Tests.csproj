@@ -12,7 +12,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/ChronicTruant/ChronicTruant.csproj" />
+    <ProjectReference Include="../../src/ChronicTruant.Student/ChronicTruant.Student.csproj" />
+    <ProjectReference Include="../../src/ChronicTruant.TeacherService/ChronicTruant.TeacherService.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,0 +1,52 @@
+{
+  "profiles": {
+    "Calculus": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5101",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Teacher__Subject": "Calculus"
+      }
+    },
+    "LinearAlgebra": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5102",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Teacher__Subject": "LinearAlgebra"
+      }
+    },
+    "DiscreteMath": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5103",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Teacher__Subject": "DiscreteMath"
+      }
+    },
+    "Programming": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5104",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Teacher__Subject": "Programming"
+      }
+    },
+    "Physics": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5105",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Teacher__Subject": "Physics"
+      }
+    },
+    "English": {
+      "commandName": "Project",
+      "applicationUrl": "http://localhost:5106",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "Teacher__Subject": "English"
+      }
+    }
+  }
+}

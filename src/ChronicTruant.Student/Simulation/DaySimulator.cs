@@ -2,7 +2,7 @@ using ChronicTruant.History;
 using ChronicTruant.Student.Teachers;
 using ChronicTruant.StudentStrategy;
 using ChronicTruant.Writer;
-using Microsoft.Extensions.Options;
+using ChronicTruant.Contracts;
 
 namespace ChronicTruant.Simulation;
 
@@ -13,20 +13,20 @@ public class DaySimulator
     private readonly ITeacherClient _teachers;
     private readonly ISkipStrategy _strategy;
     private readonly StudentHistory _history;
-    private readonly SimulationOptions _options;
+    private readonly SemesterParameters _parameters;
 
     public DaySimulator(
         Guid semesterId,
         ITeacherClient teachers,
         ISkipStrategy strategy,
         StudentHistory history,
-        IOptions<SimulationOptions> options)
+        SemesterParameters parameters)
     {
         _semesterId = semesterId;
         _teachers = teachers;
         _strategy = strategy;
         _history = history;
-        _options = options.Value;
+        _parameters = parameters;
     }
 
     public async Task<DayResult> SimulateAsync(int day, CancellationToken cancellationToken)
@@ -34,7 +34,7 @@ public class DaySimulator
         Subject[] subjects = Enum.GetValues<Subject>();
         bool[] decisions = _strategy.DecideDay(day, _history);
 
-        int pleasure = _options.PiePleasure;
+        int skippedLessons = 0;
 
         // Пары идут последовательно: после вылета следующие пары дня уже не обрабатываются.
         for (int i = 0; i < subjects.Length; i++)
@@ -43,7 +43,7 @@ public class DaySimulator
             bool attended = decisions[i];
             bool wasAsked = await _teachers.AttendLessonAsync(_semesterId, subject, day, attended, cancellationToken);
 
-            if (!attended && wasAsked)
+            if (SemesterRules.IsExpelled(attended, wasAsked))
             {
                 _history.AddDay(day, subject, attended: false, wasAsked: true);
 
@@ -62,12 +62,12 @@ public class DaySimulator
 
             if (!attended)
             {
-                pleasure += _options.SkipPleasure;
+                skippedLessons++;
             }
         }
 
         return new DayResult(
-            Pleasure: pleasure,
+            Pleasure: _parameters.PleasureForDay(skippedLessons),
             Expelled: false,
             ExpelledSubject: null);
     }

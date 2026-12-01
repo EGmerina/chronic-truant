@@ -1,3 +1,4 @@
+using System.Net;
 using ChronicTruant.Contracts;
 using ChronicTruant.History;
 using ChronicTruant.Teachers;
@@ -12,8 +13,8 @@ public class LessonService
     private readonly IHistoryClient _history;
     private readonly ILogger<LessonService> _logger;
     private readonly Subject _subject;
-    private readonly Dictionary<Guid, TeacherSemester> _semesters = [];
-    private readonly Lock _semestersLock = new();
+    private readonly Lock _stateLock = new();
+    private TeacherSemester? _current;
 
     public LessonService(
         TeacherFactory factory,
@@ -35,53 +36,54 @@ public class LessonService
         LessonRequest request,
         CancellationToken cancellationToken)
     {
-        TeacherSemester semester = GetOrCreateSemester(semesterId);
-
-        await semester.Lock.WaitAsync(cancellationToken);
-        try
+        TeacherSemester? cached;
+        lock (_stateLock)
         {
-            if (!semester.Answers.TryGetValue(request.Day, out bool asked))
+            cached = _current?.Id == semesterId ? _current : null;
+        }
+
+        if (cached?.NextDay != request.Day)
+        {
+            // После рестарта или повтора уже принятой пары источником ответа служит история.
+            var saved = await _history.FindLessonAsync(semesterId, request.Day, _subject, cancellationToken);
+            if (saved is not null)
             {
-                IReadOnlyStudentHistory yesterday = await LoadYesterdayAsync(
-                    semesterId,
-                    semester.Settings,
-                    request.Day,
-                    cancellationToken);
-
-                asked = semester.Teacher.WillAsk(request.Day, yesterday);
-                semester.Answers[request.Day] = asked;
+                if (saved.Attended != request.Attended)
+                {
+                    throw new HttpRequestException("Для этой пары записана другая посещаемость.", null, HttpStatusCode.Conflict);
+                }
+                return new LessonResponse(_subject, request.Day, saved.Asked);
             }
-
-            // Запись идемпотентна, поэтому при повторном запросе её безопасно отправить ещё раз.
-            await _history.RecordAsync(semesterId, request.Day, _subject, asked, cancellationToken);
-
-            return new LessonResponse(_subject, request.Day, asked);
         }
-        finally
+
+        var settings = cached?.Settings;
+        if (settings is null)
         {
-            semester.Lock.Release();
+            settings = await _history.GetOrCreateRuleAsync(semesterId, _subject, GenerateRule, cancellationToken);
+            _logger.LogInformation("Семестр {SemesterId}: {Subject} — правило {Rule}", semesterId, _subject, settings);
         }
+
+        var yesterday = await LoadYesterdayAsync(semesterId, settings, request.Day, cancellationToken);
+        bool asked;
+        lock (_stateLock)
+        {
+            // Пока читали историю, другой запрос мог сдвинуть генератор или сменить семестр.
+            var teacher = _current?.Id == semesterId && _current.NextDay == request.Day
+                ? _current.Teacher
+                : _factory.Create(_subject, settings, completedDays: request.Day - 1);
+            asked = teacher.WillAsk(request.Day, yesterday);
+            _current = new TeacherSemester(semesterId, settings, teacher, request.Day + 1);
+        }
+
+        await _history.RecordAsync(semesterId, request.Day, _subject, asked, request.Attended, cancellationToken);
+        return new LessonResponse(_subject, request.Day, asked);
     }
 
-    /// <summary>Правило на семестр выбирается при первом обращении и дальше не меняется.</summary>
-    private TeacherSemester GetOrCreateSemester(Guid semesterId)
+    private TeacherRuleSettings GenerateRule()
     {
-        lock (_semestersLock)
+        lock (_stateLock)
         {
-            if (!_semesters.TryGetValue(semesterId, out TeacherSemester? semester))
-            {
-                TeacherRuleSettings settings = _factory.GenerateRule();
-                semester = new TeacherSemester(settings, _factory.Create(_subject, settings));
-                _semesters[semesterId] = semester;
-
-                _logger.LogInformation(
-                    "Семестр {SemesterId}: {Subject} — правило {Rule}",
-                    semesterId,
-                    _subject,
-                    settings);
-            }
-
-            return semester;
+            return _factory.GenerateRule();
         }
     }
 

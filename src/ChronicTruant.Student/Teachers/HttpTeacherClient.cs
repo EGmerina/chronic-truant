@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using ChronicTruant.Contracts;
 using ChronicTruant.History;
@@ -40,12 +41,12 @@ public class HttpTeacherClient : ITeacherClient
             url,
             new LessonRequest(day, attended),
             cancellationToken);
-        response.EnsureSuccessStatusCode();
+        await response.EnsureSuccessAsync(cancellationToken);
 
         LessonResponse? lesson = await response.Content.ReadFromJsonAsync<LessonResponse>(cancellationToken);
         if (lesson is null || lesson.Subject != subject || lesson.Day != day)
         {
-            throw new HttpRequestException($"Преподаватель {subject} вернул некорректный ответ.");
+            throw new HttpRequestException($"Преподаватель {subject} вернул некорректный ответ.", null, HttpStatusCode.BadGateway);
         }
 
         return lesson.Asked;

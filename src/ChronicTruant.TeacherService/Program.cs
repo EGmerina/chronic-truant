@@ -42,6 +42,14 @@ app.MapPost(TeacherRoutes.Lesson, async (
     {
         return Results.Ok(await lessonService.HandleAsync(semesterId, request, cancellationToken));
     }
+    catch (HttpRequestException exception) when (exception.StatusCode is { } status)
+    {
+        return Results.Problem(exception.Message, statusCode: (int)status);
+    }
+    catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+    {
+        return Results.Problem("История не ответила вовремя.", statusCode: StatusCodes.Status504GatewayTimeout);
+    }
     catch (HttpRequestException exception)
     {
         return Results.Problem(

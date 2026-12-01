@@ -103,6 +103,7 @@ public class LessonServiceTests
         LessonResponse nextDay = await service.HandleAsync(semester, new LessonRequest(2, Attended: true), CancellationToken.None);
 
         Assert.Equal(first, repeated);
+        Assert.Single(_history.Writes, write => write.Day == 1);
         Assert.Equal(expectedRandom.NextDouble() < 0.5, first.Asked);
         Assert.Equal(expectedRandom.NextDouble() < 0.5, nextDay.Asked);
     }

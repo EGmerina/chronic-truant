@@ -58,9 +58,11 @@ public class ConsoleWriter : IWriter
         Console.WriteLine("Симуляция остановлена пользователем.");
     }
 
-    public void WriteSemesterStarted(Guid semesterId)
+    public void WriteSemesterStarted(Guid semesterId, int? resumedAfterDay)
     {
-        Console.WriteLine($"Начат новый семестр {semesterId}.");
+        Console.WriteLine(resumedAfterDay is int day
+            ? $"Продолжаем семестр {semesterId} с дня {day + 1}."
+            : $"Начат новый семестр {semesterId}.");
     }
 
     public void WriteSemesterFinished(SimulationProgress progress)
@@ -69,11 +71,9 @@ public class ConsoleWriter : IWriter
         Console.WriteLine($"🎓 Семестр завершён: {progress.Day} дней, удовольствие {progress.TotalPleasure}.");
     }
 
-    public void WriteServiceUnavailable(string error)
+    public void WriteServiceError(string error)
     {
         Console.WriteLine();
-        Console.WriteLine("Не удалось связаться с сервисом преподавателя. Запустите сервисы командой `docker compose up -d`");
-        Console.WriteLine("и проверьте адреса TeacherServices:Urls в appsettings.json.");
         Console.WriteLine($"Ошибка: {error}");
     }
 }

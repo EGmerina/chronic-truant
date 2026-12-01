@@ -7,18 +7,18 @@ namespace ChronicTruant.Simulation;
 /// <summary>Запускает один учебный день с интервалом из настроек, пока семестр не закончится.</summary>
 public class SimulationWorker : BackgroundService
 {
-    private readonly SemesterSession _session;
+    private readonly Func<CancellationToken, Task<SemesterSession>> _openSemester;
     private readonly IWriter _writer;
     private readonly IHostApplicationLifetime _applicationLifetime;
     private readonly TimeSpan _dayInterval;
 
     public SimulationWorker(
-        SemesterSession session,
+        Func<CancellationToken, Task<SemesterSession>> openSemester,
         IWriter writer,
         IHostApplicationLifetime applicationLifetime,
         IOptions<SimulationOptions> options)
     {
-        _session = session;
+        _openSemester = openSemester;
         _writer = writer;
         _applicationLifetime = applicationLifetime;
         _dayInterval = TimeSpan.FromSeconds(options.Value.DayIntervalSeconds);
@@ -26,27 +26,34 @@ public class SimulationWorker : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        _writer.WriteStartMessage();
+        try
+        {
+            await RunSemesterAsync(stoppingToken);
+        }
+        catch (Exception exception) when (IsServiceFailure(exception, stoppingToken))
+        {
+            string error = exception is HttpRequestException { StatusCode: { } status }
+                ? $"HTTP {(int)status}: {exception.Message}"
+                : $"Не удалось связаться с сервисом: {exception.Message}";
+            _writer.WriteServiceError(error);
+            _applicationLifetime.StopApplication();
+        }
+    }
+
+    private async Task RunSemesterAsync(CancellationToken stoppingToken)
+    {
+        SemesterSession session = await _openSemester(stoppingToken);
+        _writer.WriteSemesterStarted(session.Id, session.ResumedAfterDay);
         using PeriodicTimer timer = new(_dayInterval);
 
         while (await timer.WaitForNextTickAsync(stoppingToken))
         {
-            SimulationProgress progress;
-            try
-            {
-                progress = await _session.SimulateNextDayAsync(stoppingToken);
-            }
-            catch (Exception exception) when (IsServiceFailure(exception, stoppingToken))
-            {
-                // Без ответа преподавателя день нельзя закончить честно — останавливаемся.
-                _writer.WriteServiceUnavailable(exception.Message);
-                _applicationLifetime.StopApplication();
-                return;
-            }
-
+            SimulationProgress progress = await session.SimulateNextDayAsync(stoppingToken);
             _writer.WriteDayResult(progress.Day, progress.Result);
             _writer.WriteProgress(progress);
 
-            if (_session.IsFinished)
+            if (session.IsFinished)
             {
                 if (!progress.Result.Expelled)
                 {

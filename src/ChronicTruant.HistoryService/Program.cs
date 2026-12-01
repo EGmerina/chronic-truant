@@ -18,6 +18,7 @@ using (IServiceScope scope = app.Services.CreateScope())
 }
 
 app.MapHistoryEndpoints();
+app.MapSemesterEndpoints();
 app.MapGet("/health", () => Results.Ok());
 
 app.Run();

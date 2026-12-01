@@ -24,11 +24,11 @@ public class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>Сервис истории в памяти процесса теста (настоящий HTTP-конвейер), с отдельной базой.</summary>
-    public WebApplicationFactory<HistoryServiceMarker> CreateHistoryService()
+    public WebApplicationFactory<HistoryServiceMarker> CreateHistoryService(string? database = null)
     {
         NpgsqlConnectionStringBuilder connection = new(_container.GetConnectionString())
         {
-            Database = $"test_{Guid.NewGuid():N}"
+            Database = database ?? $"test_{Guid.NewGuid():N}"
         };
 
         return new WebApplicationFactory<HistoryServiceMarker>()

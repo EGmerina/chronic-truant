@@ -18,7 +18,7 @@ public class TeacherFactoryTests
 
         TeacherRuleSettings settings = CreateFactory(random).GenerateRule();
 
-        Assert.Equal(new TeacherRuleSettings(RuleType.RandomRule, Seed: 42), settings);
+        Assert.Equal(new TeacherRuleSettings(RuleType.RandomRule, Seed: 42, AskProbability: 0.5), settings);
     }
 
     [Fact]

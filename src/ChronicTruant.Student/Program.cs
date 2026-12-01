@@ -1,7 +1,6 @@
-using ChronicTruant.History;
+using Microsoft.Extensions.Configuration;
 using ChronicTruant.Simulation;
 using ChronicTruant.Student.Teachers;
-using ChronicTruant.StudentStrategy;
 using ChronicTruant.Writer;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -14,6 +13,7 @@ HostApplicationBuilder builder = Host.CreateApplicationBuilder(new HostApplicati
     Args = args,
     ContentRootPath = AppContext.BaseDirectory
 });
+builder.Configuration.AddCommandLine(args, new Dictionary<string, string> { ["--mode"] = "Simulation:StartMode" });
 builder.Logging.ClearProviders();
 builder.Services.Configure<HostOptions>(options =>
     options.BackgroundServiceExceptionBehavior = BackgroundServiceExceptionBehavior.StopHost);
@@ -29,36 +29,18 @@ builder.Services.AddHttpClient<ITeacherClient, HttpTeacherClient>((serviceProvid
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
 });
 
-builder.Services.AddSingleton<ISkipStrategy>(serviceProvider =>
+builder.Services.AddHttpClient<SemesterLoader>((services, client) =>
 {
-    SimulationOptions options = serviceProvider.GetRequiredService<IOptions<SimulationOptions>>().Value;
-    return new RuleGuessingStrategy(options.RandomRuleAskProbability, options.MaxSkipRisk);
+    client.BaseAddress = new Uri(services.GetRequiredService<IOptions<SimulationOptions>>().Value.HistoryServiceUrl);
+    client.Timeout = TimeSpan.FromSeconds(services.GetRequiredService<IOptions<TeacherServicesOptions>>().Value.TimeoutSeconds);
 });
+builder.Services.AddSingleton<Func<CancellationToken, Task<SemesterSession>>>(services =>
+    services.GetRequiredService<SemesterLoader>().OpenAsync);
 builder.Services.AddSingleton<IWriter, ConsoleWriter>();
-
-// Каждый запуск — новый семестр со своим id: по нему преподаватели и история различают семестры.
-builder.Services.AddSingleton(serviceProvider =>
-{
-    IOptions<SimulationOptions> options = serviceProvider.GetRequiredService<IOptions<SimulationOptions>>();
-    Guid semesterId = Guid.NewGuid();
-
-    DaySimulator simulator = new(
-        semesterId,
-        serviceProvider.GetRequiredService<ITeacherClient>(),
-        serviceProvider.GetRequiredService<ISkipStrategy>(),
-        new StudentHistory(),
-        options);
-
-    return new SemesterSession(semesterId, new SimulationRunner(simulator), options.Value.SemesterDays);
-});
 
 builder.Services.AddHostedService<SimulationWorker>();
 builder.Services.AddHostedService<KeyboardStopWorker>();
 
 using IHost host = builder.Build();
-
-IWriter writer = host.Services.GetRequiredService<IWriter>();
-writer.WriteStartMessage();
-writer.WriteSemesterStarted(host.Services.GetRequiredService<SemesterSession>().Id);
 
 await host.RunAsync();

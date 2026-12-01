@@ -6,13 +6,15 @@ public class SemesterSession
     private readonly SimulationRunner _runner;
     private readonly int _semesterDays;
 
-    public SemesterSession(Guid id, SimulationRunner runner, int semesterDays)
+    public SemesterSession(Guid id, SimulationRunner runner, int semesterDays, int? resumedAfterDay = null)
     {
         Id = id;
+        ResumedAfterDay = resumedAfterDay;
         _runner = runner;
         _semesterDays = semesterDays;
     }
 
+    public int? ResumedAfterDay { get; }
     public Guid Id { get; }
 
     /// <summary>Семестр закончен: студент вылетел или прошёл последний день (SemesterDays = 0 — без ограничения).</summary>
@@ -26,8 +28,7 @@ public class SemesterSession
         }
 
         SimulationProgress progress = await _runner.SimulateNextDayAsync(cancellationToken);
-        IsFinished = progress.Result.Expelled
-            || (_semesterDays > 0 && progress.Day >= _semesterDays);
+        IsFinished = SemesterRules.IsFinished(progress.Day, _semesterDays, progress.Result.Expelled);
 
         return progress;
     }

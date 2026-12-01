@@ -1,3 +1,5 @@
+using System.Net.Http.Json;
+using ChronicTruant.Contracts;
 using ChronicTruant.History;
 using ChronicTruant.HistoryService;
 using ChronicTruant.Simulation;
@@ -22,9 +24,9 @@ public sealed class TestSystem : IDisposable
 
     private readonly List<IDisposable> _disposables = [];
 
-    public TestSystem(PostgresFixture postgres, int baseSeed)
+    public TestSystem(PostgresFixture postgres, int baseSeed, string? database = null)
     {
-        History = postgres.CreateHistoryService();
+        History = postgres.CreateHistoryService(database);
         _disposables.Add(History);
 
         Dictionary<string, HttpMessageHandler> teacherHandlers = [];
@@ -71,12 +73,21 @@ public sealed class TestSystem : IDisposable
         }
     }
 
-    public static SemesterSession CreateSession(ITeacherClient teachers, ISkipStrategy strategy, StudentHistory history)
+    public async Task<SemesterSession> OpenSessionAsync(ISkipStrategy strategy, StudentHistory history)
     {
-        Guid semesterId = Guid.NewGuid();
-        DaySimulator simulator = new(semesterId, teachers, strategy, history, Options.Create(new SimulationOptions()));
+        using HttpClient client = History.CreateClient();
+        var parameters = new SimulationOptions { SemesterDays = 0 }.GetSemesterParameters();
+        using var response = await client.PostAsJsonAsync(HistoryRoutes.OpenSemester, new OpenSemesterRequest(StartMode.New, parameters));
+        response.EnsureSuccessStatusCode();
+        var snapshot = (await response.Content.ReadFromJsonAsync<SemesterSnapshot>())!;
+        return CreateSession(snapshot.Id, Teachers, strategy, history);
+    }
 
-        return new SemesterSession(semesterId, new SimulationRunner(simulator), semesterDays: 0);
+    public static SemesterSession CreateSession(Guid id, ITeacherClient teachers, ISkipStrategy strategy, StudentHistory history)
+    {
+        var parameters = new SimulationOptions { SemesterDays = 0 }.GetSemesterParameters();
+        DaySimulator simulator = new(id, teachers, strategy, history, parameters);
+        return new SemesterSession(id, new SimulationRunner(simulator), parameters.SemesterDays);
     }
 
     public static async Task<List<SimulationProgress>> RunAsync(SemesterSession session, int days)

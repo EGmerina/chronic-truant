@@ -5,6 +5,9 @@ using ChronicTruant.History;
 using ChronicTruant.HistoryService;
 using ChronicTruant.IntegrationTests.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using ChronicTruant.HistoryService.Storage;
+using ChronicTruant.Teachers;
 
 namespace ChronicTruant.IntegrationTests;
 
@@ -13,7 +16,6 @@ public sealed class HistoryApiTests : IClassFixture<PostgresFixture>, IDisposabl
 {
     private readonly WebApplicationFactory<HistoryServiceMarker> _service;
     private readonly HttpClient _client;
-    private readonly Guid _semester = Guid.NewGuid();
 
     public HistoryApiTests(PostgresFixture postgres)
     {
@@ -32,19 +34,21 @@ public sealed class HistoryApiTests : IClassFixture<PostgresFixture>, IDisposabl
     [InlineData(false)]
     public async Task RecordedDay_IsReturnedAsYesterdayOfNextDay(bool asked)
     {
-        await RecordAsync(_semester, 3, Subject.Physics, asked);
+        Guid semester = (await OpenAsync()).Id;
+        await RecordAsync(semester, 1, Subject.Calculus, asked);
 
         YesterdayResponse? response = await _client.GetFromJsonAsync<YesterdayResponse>(
-            HistoryRoutes.YesterdayFor(_semester, Subject.Physics, today: 4));
+            HistoryRoutes.YesterdayFor(semester, Subject.Calculus, today: 2));
 
-        Assert.Equal(new YesterdayResponse(Subject.Physics, 3, asked), response);
+        Assert.Equal(new YesterdayResponse(Subject.Calculus, 1, asked), response);
     }
 
     [Fact]
     public async Task FirstDay_NobodyWasAskedYesterday()
     {
+        Guid semester = (await OpenAsync()).Id;
         YesterdayResponse? response = await _client.GetFromJsonAsync<YesterdayResponse>(
-            HistoryRoutes.YesterdayFor(_semester, Subject.Calculus, today: 1));
+            HistoryRoutes.YesterdayFor(semester, Subject.Calculus, today: 1));
 
         Assert.Equal(new YesterdayResponse(Subject.Calculus, 0, Asked: false), response);
     }
@@ -52,8 +56,9 @@ public sealed class HistoryApiTests : IClassFixture<PostgresFixture>, IDisposabl
     [Fact]
     public async Task MissingYesterday_IsNotFound()
     {
+        Guid semester = (await OpenAsync()).Id;
         using HttpResponseMessage response = await _client.GetAsync(
-            HistoryRoutes.YesterdayFor(_semester, Subject.Calculus, today: 5));
+            HistoryRoutes.YesterdayFor(semester, Subject.Calculus, today: 5));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
     }
@@ -61,20 +66,22 @@ public sealed class HistoryApiTests : IClassFixture<PostgresFixture>, IDisposabl
     [Fact]
     public async Task RecordingSameValueAgain_IsAccepted()
     {
-        await RecordAsync(_semester, 1, Subject.English, asked: true);
-        await RecordAsync(_semester, 1, Subject.English, asked: true);
+        Guid semester = (await OpenAsync()).Id;
+        await RecordAsync(semester, 1, Subject.Calculus, asked: true);
+        await RecordAsync(semester, 1, Subject.Calculus, asked: true);
 
-        Assert.Single(await GetRecordsAsync(_semester));
+        Assert.Single(await GetRecordsAsync(semester));
     }
 
     [Fact]
     public async Task RecordingDifferentValue_IsConflict()
     {
-        await RecordAsync(_semester, 1, Subject.English, asked: true);
+        Guid semester = (await OpenAsync()).Id;
+        await RecordAsync(semester, 1, Subject.Calculus, asked: true);
 
         using HttpResponseMessage response = await _client.PutAsJsonAsync(
-            HistoryRoutes.RecordFor(_semester, 1, Subject.English),
-            new RecordAskRequest(Asked: false));
+            HistoryRoutes.RecordFor(semester, 1, Subject.Calculus),
+            new RecordAskRequest(Asked: false, Attended: true));
 
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
@@ -82,9 +89,10 @@ public sealed class HistoryApiTests : IClassFixture<PostgresFixture>, IDisposabl
     [Fact]
     public async Task InvalidDay_IsBadRequest()
     {
+        Guid semester = (await OpenAsync()).Id;
         using HttpResponseMessage response = await _client.PutAsJsonAsync(
-            HistoryRoutes.RecordFor(_semester, 0, Subject.English),
-            new RecordAskRequest(Asked: false));
+            HistoryRoutes.RecordFor(semester, 0, Subject.Calculus),
+            new RecordAskRequest(Asked: false, Attended: true));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
@@ -92,11 +100,12 @@ public sealed class HistoryApiTests : IClassFixture<PostgresFixture>, IDisposabl
     [Fact]
     public async Task Semesters_DoNotSeeEachOthersRecords()
     {
-        Guid other = Guid.NewGuid();
-        await RecordAsync(_semester, 1, Subject.Physics, asked: true);
+        Guid semester = (await OpenAsync()).Id;
+        Guid other = (await OpenAsync()).Id;
+        await RecordAsync(semester, 1, Subject.Calculus, asked: true);
 
         using HttpResponseMessage response = await _client.GetAsync(
-            HistoryRoutes.YesterdayFor(other, Subject.Physics, today: 2));
+            HistoryRoutes.YesterdayFor(other, Subject.Calculus, today: 2));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Empty(await GetRecordsAsync(other));
@@ -105,27 +114,76 @@ public sealed class HistoryApiTests : IClassFixture<PostgresFixture>, IDisposabl
     [Fact]
     public async Task Records_AreReturnedInOrderOfDaysAndLessons()
     {
-        // По алфавиту было бы English, LinearAlgebra, Physics; по порядку пар — LinearAlgebra, Physics, English.
-        await RecordAsync(_semester, 2, Subject.English, asked: false);
-        await RecordAsync(_semester, 1, Subject.English, asked: true);
-        await RecordAsync(_semester, 1, Subject.Physics, asked: true);
-        await RecordAsync(_semester, 1, Subject.LinearAlgebra, asked: false);
+        Guid semester = (await OpenAsync()).Id;
+        foreach (var subject in Enum.GetValues<Subject>())
+        {
+            await RecordAsync(semester, 1, subject, asked: false);
+        }
+        await RecordAsync(semester, 2, Subject.Calculus, asked: true);
 
-        Assert.Equal(
-            [
-                new AskRecord(Subject.LinearAlgebra, 1, false),
-                new AskRecord(Subject.Physics, 1, true),
-                new AskRecord(Subject.English, 1, true),
-                new AskRecord(Subject.English, 2, false)
-            ],
-            await GetRecordsAsync(_semester));
+        var expected = Enum.GetValues<Subject>().Select(s => new AskRecord(s, 1, false))
+            .Append(new AskRecord(Subject.Calculus, 2, true));
+        Assert.Equal(expected, await GetRecordsAsync(semester));
+    }
+
+    [Fact]
+    public async Task Continue_SelectsNewestUnfinished_AndSkipsExpelledSemester()
+    {
+        var first = await OpenAsync(StartMode.Continue);
+        Assert.False(first.Resumed);
+        var second = await OpenAsync(StartMode.New);
+        Assert.NotEqual(first.Id, second.Id);
+        Assert.Equal(second.Id, (await OpenAsync(StartMode.Continue)).Id);
+
+        using var expelled = await _client.PutAsJsonAsync(HistoryRoutes.RecordFor(second.Id, 1, Subject.Calculus),
+            new RecordAskRequest(Asked: true, Attended: false));
+        expelled.EnsureSuccessStatusCode();
+        var resumed = await OpenAsync(StartMode.Continue);
+        Assert.True(resumed.Resumed);
+        Assert.Equal(first.Id, resumed.Id);
+    }
+
+    [Fact]
+    public async Task LegacyHistory_RemainsReadable_AndRejectsNewLessonsAndRules()
+    {
+        Guid id = Guid.NewGuid();
+        using (var scope = _service.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HistoryDbContext>();
+            db.AskRecords.Add(new AskRecordEntity { SemesterId = id, Day = 1, Subject = Subject.Calculus, Asked = true });
+            await db.SaveChangesAsync();
+        }
+
+        using var lesson = await _client.PutAsJsonAsync(HistoryRoutes.RecordFor(id, 2, Subject.Calculus),
+            new RecordAskRequest(false, true));
+        using var rule = await _client.PutAsJsonAsync(HistoryRoutes.RuleFor(id, Subject.Calculus),
+            new TeacherRuleSettings(RuleType.RandomRule, Seed: 42));
+        Assert.Equal(HttpStatusCode.NotFound, lesson.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, rule.StatusCode);
+        Assert.Equal([new AskRecord(Subject.Calculus, 1, true)], await GetRecordsAsync(id));
+    }
+
+    [Fact]
+    public async Task ConcurrentContinue_OpensOneSemester()
+    {
+        var snapshots = await Task.WhenAll(Enumerable.Range(0, 6).Select(_ => OpenAsync(StartMode.Continue)));
+        Assert.Single(snapshots.Select(s => s.Id).Distinct());
+        Assert.Single(snapshots, s => !s.Resumed);
+    }
+
+    private async Task<SemesterSnapshot> OpenAsync(StartMode mode = StartMode.New)
+    {
+        var parameters = new SemesterParameters(100, 1, 1, 0.5, 0.001);
+        using var response = await _client.PostAsJsonAsync(HistoryRoutes.OpenSemester, new OpenSemesterRequest(mode, parameters));
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<SemesterSnapshot>())!;
     }
 
     private async Task RecordAsync(Guid semester, int day, Subject subject, bool asked)
     {
         using HttpResponseMessage response = await _client.PutAsJsonAsync(
             HistoryRoutes.RecordFor(semester, day, subject),
-            new RecordAskRequest(asked));
+            new RecordAskRequest(asked, Attended: true));
 
         Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
     }

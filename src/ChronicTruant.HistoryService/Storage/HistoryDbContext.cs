@@ -12,6 +12,13 @@ public class HistoryDbContext : DbContext
 
     public DbSet<AskRecordEntity> AskRecords => Set<AskRecordEntity>();
 
+    public DbSet<SemesterEntity> Semesters => Set<SemesterEntity>();
+    public DbSet<TeacherRuleEntity> TeacherRules => Set<TeacherRuleEntity>();
+
+    public Task<SemesterEntity?> LockSemesterAsync(Guid semesterId, CancellationToken ct) =>
+        Semesters.FromSqlInterpolated($"SELECT * FROM semesters WHERE id = {semesterId} FOR UPDATE")
+            .SingleOrDefaultAsync(ct);
+
     public static void Configure(DbContextOptionsBuilder options, string connectionString)
     {
         options
@@ -27,6 +34,10 @@ public class HistoryDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<SemesterEntity>().OwnsOne(s => s.Parameters);
+        modelBuilder.Entity<TeacherRuleEntity>().HasKey(r => new { r.SemesterId, r.Subject });
+        modelBuilder.Entity<TeacherRuleEntity>().OwnsOne(r => r.Settings);
+
         // Одна запись на пару: семестр + день + предмет.
         modelBuilder.Entity<AskRecordEntity>()
             .HasKey(r => new { r.SemesterId, r.Day, r.Subject });

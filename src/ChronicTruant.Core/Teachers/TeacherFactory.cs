@@ -26,7 +26,7 @@ public class TeacherFactory
 
         return ruleType switch
         {
-            RuleType.RandomRule => new TeacherRuleSettings(ruleType, Seed: _random.Next()),
+            RuleType.RandomRule => new TeacherRuleSettings(ruleType, Seed: _random.Next(), AskProbability: _randomRuleAskProbability),
             RuleType.YesterdayAskedRule => new TeacherRuleSettings(ruleType, SubjectA: GetRandomSubject()),
             RuleType.XorSubjectsRule => GenerateXorRule(),
             _ => throw new InvalidOperationException($"Unknown rule: {ruleType}")
@@ -43,7 +43,7 @@ public class TeacherFactory
         {
             RuleType.RandomRule => RandomRule.FromSeed(
                 Require(settings.Seed),
-                _randomRuleAskProbability,
+                settings.AskProbability ?? _randomRuleAskProbability,
                 completedDays),
             RuleType.YesterdayAskedRule => new YesterdayAskedRule(Require(settings.SubjectA)),
             RuleType.XorSubjectsRule => new XorSubjectsRule(Require(settings.SubjectA), Require(settings.SubjectB)),

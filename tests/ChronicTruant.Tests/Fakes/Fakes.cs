@@ -65,7 +65,7 @@ public class RecordingWriter : IWriter
     {
     }
 
-    public void WriteSemesterStarted(Guid semesterId)
+    public void WriteSemesterStarted(Guid semesterId, int? resumedAfterDay)
     {
     }
 
@@ -74,7 +74,7 @@ public class RecordingWriter : IWriter
         Finished = progress;
     }
 
-    public void WriteServiceUnavailable(string error)
+    public void WriteServiceError(string error)
     {
         ServiceError = error;
     }

@@ -10,6 +10,7 @@ public static class HistoryEndpoints
     public static void MapHistoryEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapPut(HistoryRoutes.Record, RecordAsync);
+        app.MapGet(HistoryRoutes.Record, GetLessonAsync);
         app.MapGet(HistoryRoutes.Yesterday, GetYesterdayAsync);
         app.MapGet(HistoryRoutes.Records, GetRecordsAsync);
     }
@@ -31,26 +32,66 @@ public static class HistoryEndpoints
             return Results.Problem("День должен быть не меньше 1.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        AskRecordEntity? existing = await db.AskRecords.FindAsync([semesterId, day, subject], cancellationToken);
-        if (existing is not null)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        // Запись ответа и завершение дня должны пережить перезапуск как одна операция.
+        SemesterEntity? semester = await db.LockSemesterAsync(semesterId, cancellationToken);
+        if (semester is null)
         {
-            return existing.Asked == request.Asked
-                ? Results.NoContent()
-                : Results.Problem(
-                    $"Для дня {day} по предмету {subject} уже записано другое значение.",
-                    statusCode: StatusCodes.Status409Conflict);
+            return Results.Problem("Семестр не найден.", statusCode: StatusCodes.Status404NotFound);
+        }
+        if (request.Attended is not bool attended)
+        {
+            return Results.Problem("Для сохранения прогресса нужна посещаемость.", statusCode: StatusCodes.Status400BadRequest);
         }
 
-        db.AskRecords.Add(new AskRecordEntity
+        List<AskRecordEntity> lessons = await db.AskRecords
+            .Where(r => r.SemesterId == semesterId && r.Day == day).ToListAsync(cancellationToken);
+        var existing = lessons.Find(r => r.Subject == subject);
+        if (existing is not null)
         {
-            SemesterId = semesterId,
-            Day = day,
-            Subject = subject,
-            Asked = request.Asked
-        });
-        await db.SaveChangesAsync(cancellationToken);
+            return existing.Asked == request.Asked && existing.Attended == attended
+                ? Results.NoContent()
+                : Results.Problem("Для этой пары уже записан другой результат.", statusCode: StatusCodes.Status409Conflict);
+        }
 
+        if (semester.IsFinished || day != semester.CompletedDays + 1 || (int)subject != lessons.Count)
+        {
+            return Results.Problem("Пара не соответствует текущему дню и расписанию семестра.", statusCode: StatusCodes.Status409Conflict);
+        }
+
+        var record = new AskRecordEntity
+        {
+            SemesterId = semesterId, Day = day, Subject = subject, Asked = request.Asked, Attended = attended
+        };
+        db.AskRecords.Add(record);
+        lessons.Add(record);
+        bool expelled = SemesterRules.IsExpelled(attended, request.Asked);
+        if (expelled || lessons.Count == Enum.GetValues<Subject>().Length)
+        {
+            int skippedLessons = lessons.Count(r => r.Attended == false);
+            int pleasure = semester.Parameters.PleasureForDay(skippedLessons);
+            semester.TotalPleasure = SemesterRules.TotalAfterDay(semester.TotalPleasure, pleasure, expelled);
+            semester.CompletedDays = day;
+            semester.IsExpelled = expelled;
+            semester.IsFinished = SemesterRules.IsFinished(day, semester.Parameters.SemesterDays, expelled);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return Results.NoContent();
+    }
+
+    private static async Task<IResult> GetLessonAsync(Guid semesterId, int day, Subject subject,
+        HistoryDbContext db, CancellationToken ct)
+    {
+        var record = await db.AskRecords.FindAsync([semesterId, day, subject], ct);
+        if (record is not null)
+        {
+            return Results.Ok(new RecordAskRequest(record.Asked, record.Attended));
+        }
+        return await db.Semesters.AnyAsync(s => s.Id == semesterId, ct)
+            ? Results.NoContent()
+            : Results.Problem("Семестр не найден.", statusCode: StatusCodes.Status404NotFound);
     }
 
     /// <summary>

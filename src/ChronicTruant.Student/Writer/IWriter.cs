@@ -13,9 +13,9 @@ public interface IWriter
 
     public void WriteStoppedByUser();
 
-    public void WriteSemesterStarted(Guid semesterId);
+    public void WriteSemesterStarted(Guid semesterId, int? resumedAfterDay);
 
     public void WriteSemesterFinished(SimulationProgress progress);
 
-    public void WriteServiceUnavailable(string error);
+    public void WriteServiceError(string error);
 }

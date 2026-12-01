@@ -9,9 +9,11 @@ public class SimulationRunner
     private int _day;
     private int _totalPleasure;
 
-    public SimulationRunner(DaySimulator daySimulator)
+    public SimulationRunner(DaySimulator daySimulator, int completedDays = 0, int totalPleasure = 0)
     {
         _daySimulator = daySimulator;
+        _day = completedDays;
+        _totalPleasure = totalPleasure;
     }
 
     public bool IsExpelled { get; private set; }
@@ -23,13 +25,11 @@ public class SimulationRunner
             throw new InvalidOperationException("Студент отчислен, дальнейшие дни не моделируются.");
         }
 
+        DayResult result = await _daySimulator.SimulateAsync(_day + 1, cancellationToken);
         _day++;
-        DayResult result = await _daySimulator.SimulateAsync(_day, cancellationToken);
         IsExpelled = result.Expelled;
 
-        _totalPleasure = result.Expelled
-            ? 0
-            : _totalPleasure + result.Pleasure;
+        _totalPleasure = SemesterRules.TotalAfterDay(_totalPleasure, result.Pleasure, result.Expelled);
 
         return new SimulationProgress(
             _day,

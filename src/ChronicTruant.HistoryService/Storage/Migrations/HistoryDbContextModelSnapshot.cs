@@ -41,10 +41,153 @@ namespace ChronicTruant.HistoryService.Storage.Migrations
                         .HasColumnType("boolean")
                         .HasColumnName("asked");
 
+                    b.Property<bool?>("Attended")
+                        .HasColumnType("boolean")
+                        .HasColumnName("attended");
+
                     b.HasKey("SemesterId", "Day", "Subject")
                         .HasName("pk_ask_records");
 
                     b.ToTable("ask_records", (string)null);
+                });
+
+            modelBuilder.Entity("ChronicTruant.HistoryService.Storage.SemesterEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("CompletedDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("completed_days");
+
+                    b.Property<bool>("IsExpelled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_expelled");
+
+                    b.Property<bool>("IsFinished")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_finished");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<int>("TotalPleasure")
+                        .HasColumnType("integer")
+                        .HasColumnName("total_pleasure");
+
+                    b.HasKey("Id")
+                        .HasName("pk_semesters");
+
+                    b.ToTable("semesters", (string)null);
+                });
+
+            modelBuilder.Entity("ChronicTruant.HistoryService.Storage.TeacherRuleEntity", b =>
+                {
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("semester_id");
+
+                    b.Property<string>("Subject")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("SemesterId", "Subject")
+                        .HasName("pk_teacher_rules");
+
+                    b.ToTable("teacher_rules", (string)null);
+                });
+
+            modelBuilder.Entity("ChronicTruant.HistoryService.Storage.SemesterEntity", b =>
+                {
+                    b.OwnsOne("ChronicTruant.Contracts.SemesterParameters", "Parameters", b1 =>
+                        {
+                            b1.Property<Guid>("SemesterEntityId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("id");
+
+                            b1.Property<double>("MaxSkipRisk")
+                                .HasColumnType("double precision")
+                                .HasColumnName("parameters_max_skip_risk");
+
+                            b1.Property<int>("PiePleasure")
+                                .HasColumnType("integer")
+                                .HasColumnName("parameters_pie_pleasure");
+
+                            b1.Property<double>("RandomRuleAskProbability")
+                                .HasColumnType("double precision")
+                                .HasColumnName("parameters_random_rule_ask_probability");
+
+                            b1.Property<int>("SemesterDays")
+                                .HasColumnType("integer")
+                                .HasColumnName("parameters_semester_days");
+
+                            b1.Property<int>("SkipPleasure")
+                                .HasColumnType("integer")
+                                .HasColumnName("parameters_skip_pleasure");
+
+                            b1.HasKey("SemesterEntityId");
+
+                            b1.ToTable("semesters");
+
+                            b1.WithOwner()
+                                .HasForeignKey("SemesterEntityId")
+                                .HasConstraintName("fk_semesters_semesters_id");
+                        });
+
+                    b.Navigation("Parameters")
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("ChronicTruant.HistoryService.Storage.TeacherRuleEntity", b =>
+                {
+                    b.OwnsOne("ChronicTruant.Teachers.TeacherRuleSettings", "Settings", b1 =>
+                        {
+                            b1.Property<Guid>("TeacherRuleEntitySemesterId")
+                                .HasColumnType("uuid")
+                                .HasColumnName("semester_id");
+
+                            b1.Property<string>("TeacherRuleEntitySubject")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("subject");
+
+                            b1.Property<double?>("AskProbability")
+                                .HasColumnType("double precision")
+                                .HasColumnName("settings_ask_probability");
+
+                            b1.Property<int?>("Seed")
+                                .HasColumnType("integer")
+                                .HasColumnName("settings_seed");
+
+                            b1.Property<string>("SubjectA")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("settings_subject_a");
+
+                            b1.Property<string>("SubjectB")
+                                .HasMaxLength(32)
+                                .HasColumnType("character varying(32)")
+                                .HasColumnName("settings_subject_b");
+
+                            b1.Property<int>("Type")
+                                .HasColumnType("integer")
+                                .HasColumnName("settings_type");
+
+                            b1.HasKey("TeacherRuleEntitySemesterId", "TeacherRuleEntitySubject");
+
+                            b1.ToTable("teacher_rules");
+
+                            b1.WithOwner()
+                                .HasForeignKey("TeacherRuleEntitySemesterId", "TeacherRuleEntitySubject")
+                                .HasConstraintName("fk_teacher_rules_teacher_rules_semester_id_subject");
+                        });
+
+                    b.Navigation("Settings")
+                        .IsRequired();
                 });
 #pragma warning restore 612, 618
         }

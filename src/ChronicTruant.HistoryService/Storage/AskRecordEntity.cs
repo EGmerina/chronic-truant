@@ -8,5 +8,6 @@ public class AskRecordEntity
     public Guid SemesterId { get; set; }
     public int Day { get; set; }
     public Subject Subject { get; set; }
+    public bool? Attended { get; set; }
     public bool Asked { get; set; }
 }

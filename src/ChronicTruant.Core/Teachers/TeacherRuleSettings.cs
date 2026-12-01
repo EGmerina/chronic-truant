@@ -10,4 +10,5 @@ public record TeacherRuleSettings(
     RuleType Type,
     Subject? SubjectA = null,
     Subject? SubjectB = null,
-    int? Seed = null);
+    int? Seed = null,
+    double? AskProbability = null);

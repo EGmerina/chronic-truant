@@ -177,7 +177,7 @@ public class SimulationTests
             new FailingTeacherClient(),
             new FixedStrategy(AllSubjects(true)),
             history,
-            Options.Create(DefaultOptions));
+            DefaultOptions.GetSemesterParameters());
         SemesterSession session = new(Guid.NewGuid(), new SimulationRunner(simulator), semesterDays: 100);
 
         RecordingWriter writer = new();
@@ -204,7 +204,7 @@ public class SimulationTests
         ISkipStrategy strategy,
         StudentHistory history)
     {
-        return new DaySimulator(Guid.NewGuid(), teachers, strategy, history, Options.Create(DefaultOptions));
+        return new DaySimulator(Guid.NewGuid(), teachers, strategy, history, DefaultOptions.GetSemesterParameters());
     }
 
     private static SemesterSession CreateSession(LocalTeacherClient teachers, bool[] decisions, int semesterDays)
@@ -216,7 +216,7 @@ public class SimulationTests
     private static async Task RunWorkerAsync(SemesterSession session, RecordingWriter writer, FakeLifetime lifetime)
     {
         SimulationWorker worker = new(
-            session,
+            _ => Task.FromResult(session),
             writer,
             lifetime,
             Options.Create(new SimulationOptions { DayIntervalSeconds = 0.001 }));

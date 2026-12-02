@@ -1,4 +1,5 @@
 using System.Net;
+using ChronicTruant.LessonQueue;
 using ChronicTruant.Contracts;
 using ChronicTruant.History;
 using ChronicTruant.Teachers;
@@ -6,11 +7,12 @@ using Microsoft.Extensions.Options;
 
 namespace ChronicTruant.TeacherService;
 
-/// <summary>Решает, спросить ли студента на паре, и записывает результат в сервис истории.</summary>
+/// <summary>Решает, спросить ли студента на паре, и публикует результат в очередь.</summary>
 public class LessonService
 {
     private readonly TeacherFactory _factory;
     private readonly IHistoryClient _history;
+    private readonly ILessonPublisher _publisher;
     private readonly ILogger<LessonService> _logger;
     private readonly Subject _subject;
     private readonly Lock _stateLock = new();
@@ -19,11 +21,13 @@ public class LessonService
     public LessonService(
         TeacherFactory factory,
         IHistoryClient history,
+        ILessonPublisher publisher,
         IOptions<TeacherOptions> options,
         ILogger<LessonService> logger)
     {
         _factory = factory;
         _history = history;
+        _publisher = publisher;
         _logger = logger;
         _subject = options.Value.Subject
             ?? throw new InvalidOperationException("Не задан предмет преподавателя: Teacher:Subject.");
@@ -75,7 +79,7 @@ public class LessonService
             _current = new TeacherSemester(semesterId, settings, teacher, request.Day + 1);
         }
 
-        await _history.RecordAsync(semesterId, request.Day, _subject, asked, request.Attended, cancellationToken);
+        await _publisher.PublishAsync(semesterId, request.Day, _subject, asked, request.Attended, cancellationToken);
         return new LessonResponse(_subject, request.Day, asked);
     }
 

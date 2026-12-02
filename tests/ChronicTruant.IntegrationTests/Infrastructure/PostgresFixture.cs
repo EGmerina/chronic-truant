@@ -1,5 +1,7 @@
 using ChronicTruant.HistoryService;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 using Testcontainers.PostgreSql;
 
@@ -24,7 +26,7 @@ public class PostgresFixture : IAsyncLifetime
     }
 
     /// <summary>Сервис истории в памяти процесса теста (настоящий HTTP-конвейер), с отдельной базой.</summary>
-    public WebApplicationFactory<HistoryServiceMarker> CreateHistoryService(string? database = null)
+    public WebApplicationFactory<HistoryServiceMarker> CreateHistoryService(string? database = null, bool startConsumer = true)
     {
         NpgsqlConnectionStringBuilder connection = new(_container.GetConnectionString())
         {
@@ -32,6 +34,12 @@ public class PostgresFixture : IAsyncLifetime
         };
 
         return new WebApplicationFactory<HistoryServiceMarker>()
-            .WithWebHostBuilder(builder => builder.UseSetting("ConnectionStrings:History", connection.ConnectionString));
+            .WithWebHostBuilder(builder =>
+            {
+                builder.UseSetting("ConnectionStrings:History", connection.ConnectionString);
+                if (!startConsumer)
+                    builder.ConfigureTestServices(services => services.Remove(services.Single(d =>
+                        d.ServiceType == typeof(IHostedService) && d.ImplementationType == typeof(LessonQueueWorker))));
+            });
     }
 }

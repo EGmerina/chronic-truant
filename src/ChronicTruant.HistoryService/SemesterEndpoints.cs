@@ -26,8 +26,22 @@ public static class SemesterEndpoints
         {
             // Только запросы continue согласуют выбор последнего незавершённого семестра.
             await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(17001, 1)", ct);
-            semester = await db.Semesters.Where(s => !s.IsFinished)
-                .OrderByDescending(s => s.StartedAt).ThenByDescending(s => s.Id).FirstOrDefaultAsync(ct);
+            while (true)
+            {
+                semester = await db.Semesters.AsNoTracking().Where(s => !s.IsFinished)
+                    .OrderByDescending(s => s.StartedAt).ThenByDescending(s => s.Id).FirstOrDefaultAsync(ct);
+                if (semester is null)
+                    break;
+
+                // Пока ждём обработчик, строка семестра должна оставаться свободной.
+                var pending = db.LessonQueue.Where(m => m.SemesterId == semester.Id);
+                if (!await QueueReadiness.WaitAsync(pending, ct))
+                    return QueueReadiness.Timeout();
+
+                semester = await db.Semesters.AsNoTracking().SingleAsync(s => s.Id == semester.Id, ct);
+                if (!semester.IsFinished)
+                    break;
+            }
         }
 
         bool resumed = semester is not null;

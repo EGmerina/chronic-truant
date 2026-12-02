@@ -51,6 +51,47 @@ namespace ChronicTruant.HistoryService.Storage.Migrations
                     b.ToTable("ask_records", (string)null);
                 });
 
+            modelBuilder.Entity("ChronicTruant.HistoryService.Storage.QueuedLesson", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Asked")
+                        .HasColumnType("boolean")
+                        .HasColumnName("asked");
+
+                    b.Property<bool>("Attended")
+                        .HasColumnType("boolean")
+                        .HasColumnName("attended");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("SemesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("semester_id");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("subject");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lesson_queue");
+
+                    b.HasIndex("SemesterId", "Day", "Subject")
+                        .IsUnique()
+                        .HasDatabaseName("ix_lesson_queue_semester_id_day_subject");
+
+                    b.ToTable("lesson_queue", (string)null);
+                });
+
             modelBuilder.Entity("ChronicTruant.HistoryService.Storage.SemesterEntity", b =>
                 {
                     b.Property<Guid>("Id")

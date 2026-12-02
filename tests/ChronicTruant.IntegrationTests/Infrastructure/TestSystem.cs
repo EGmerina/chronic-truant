@@ -9,6 +9,7 @@ using ChronicTruant.Teachers;
 using ChronicTruant.TeacherService;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -24,9 +25,9 @@ public sealed class TestSystem : IDisposable
 
     private readonly List<IDisposable> _disposables = [];
 
-    public TestSystem(PostgresFixture postgres, int baseSeed, string? database = null)
+    public TestSystem(PostgresFixture postgres, int baseSeed, string? database = null, bool startConsumer = true)
     {
-        History = postgres.CreateHistoryService(database);
+        History = postgres.CreateHistoryService(database, startConsumer);
         _disposables.Add(History);
 
         Dictionary<string, HttpMessageHandler> teacherHandlers = [];
@@ -113,6 +114,8 @@ public sealed class TestSystem : IDisposable
     {
         return new WebApplicationFactory<TeacherServiceMarker>().WithWebHostBuilder(builder =>
         {
+            builder.UseSetting("ConnectionStrings:LessonQueue", History.Services
+                .GetRequiredService<IConfiguration>()["ConnectionStrings:History"]);
             builder.UseSetting("Teacher:Subject", subject.ToString());
             builder.UseSetting("Teacher:Seed", seed.ToString());
             builder.UseSetting("Teacher:HistoryServiceUrl", "http://history");

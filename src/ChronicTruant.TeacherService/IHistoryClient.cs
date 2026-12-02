@@ -13,6 +13,4 @@ public interface IHistoryClient
     Task<RecordAskRequest?> FindLessonAsync(Guid semesterId, int day, Subject subject, CancellationToken ct);
 
     Task<TeacherRuleSettings> GetOrCreateRuleAsync(Guid semesterId, Subject subject, Func<TeacherRuleSettings> createRule, CancellationToken cancellationToken);
-
-    Task RecordAsync(Guid semesterId, int day, Subject subject, bool asked, bool attended, CancellationToken cancellationToken);
 }

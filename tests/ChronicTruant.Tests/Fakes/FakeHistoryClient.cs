@@ -6,7 +6,7 @@ using ChronicTruant.TeacherService;
 namespace ChronicTruant.Tests.Fakes;
 
 /// <summary>Сервис истории в памяти для тестов логики преподавателя.</summary>
-public class FakeHistoryClient : IHistoryClient
+public class FakeHistoryClient : IHistoryClient, ChronicTruant.LessonQueue.ILessonPublisher
 {
     private readonly Dictionary<(Guid SemesterId, int Day, Subject Subject), RecordAskRequest> _records = [];
 
@@ -42,7 +42,7 @@ public class FakeHistoryClient : IHistoryClient
         return Task.FromResult(settings);
     }
 
-    public Task RecordAsync(Guid semesterId, int day, Subject subject, bool asked, bool attended, CancellationToken cancellationToken)
+    public Task PublishAsync(Guid semesterId, int day, Subject subject, bool asked, bool attended, CancellationToken cancellationToken)
     {
         Writes.Add((semesterId, day, subject, asked));
         _records[(semesterId, day, subject)] = new RecordAskRequest(asked, attended);

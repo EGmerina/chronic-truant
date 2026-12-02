@@ -20,6 +20,7 @@ public class LessonServiceTests
         return new LessonService(
             new TeacherFactory(random, randomRuleAskProbability: 0.5),
             _history,
+            _history,
             Options.Create(new TeacherOptions { Subject = subject }),
             NullLogger<LessonService>.Instance);
     }

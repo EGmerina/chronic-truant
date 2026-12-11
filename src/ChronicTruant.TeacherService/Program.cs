@@ -1,11 +1,16 @@
+using ChronicTruant.LessonQueue;
 using ChronicTruant.Contracts;
 using ChronicTruant.Teachers;
 using ChronicTruant.TeacherService;
 using Microsoft.Extensions.Options;
+using Npgsql;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
 builder.Services.Configure<TeacherOptions>(builder.Configuration.GetSection(TeacherOptions.SectionName));
+builder.Services.AddSingleton(_ => NpgsqlDataSource.Create(
+    builder.Configuration.GetConnectionString("LessonQueue") ?? throw new InvalidOperationException("Не задана строка подключения очереди.")));
+builder.Services.AddSingleton<ILessonPublisher, LessonPublisher>();
 builder.Services.AddProblemDetails();
 
 builder.Services.AddSingleton(serviceProvider =>

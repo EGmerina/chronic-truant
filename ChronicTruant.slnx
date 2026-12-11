@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/ChronicTruant.Core/ChronicTruant.Core.csproj" />
     <Project Path="src/ChronicTruant.HistoryService/ChronicTruant.HistoryService.csproj" />
+    <Project Path="src/ChronicTruant.LessonQueue/ChronicTruant.LessonQueue.csproj" />
     <Project Path="src/ChronicTruant.Student/ChronicTruant.Student.csproj" />
     <Project Path="src/ChronicTruant.TeacherService/ChronicTruant.TeacherService.csproj" />
   </Folder>

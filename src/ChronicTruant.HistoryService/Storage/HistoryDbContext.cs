@@ -12,6 +12,8 @@ public class HistoryDbContext : DbContext
 
     public DbSet<AskRecordEntity> AskRecords => Set<AskRecordEntity>();
 
+    public DbSet<QueuedLesson> LessonQueue => Set<QueuedLesson>();
+
     public DbSet<SemesterEntity> Semesters => Set<SemesterEntity>();
     public DbSet<TeacherRuleEntity> TeacherRules => Set<TeacherRuleEntity>();
 
@@ -34,6 +36,8 @@ public class HistoryDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<QueuedLesson>().ToTable("lesson_queue")
+            .HasIndex(m => new { m.SemesterId, m.Day, m.Subject }).IsUnique();
         modelBuilder.Entity<SemesterEntity>().OwnsOne(s => s.Parameters);
         modelBuilder.Entity<TeacherRuleEntity>().HasKey(r => new { r.SemesterId, r.Subject });
         modelBuilder.Entity<TeacherRuleEntity>().OwnsOne(r => r.Settings);

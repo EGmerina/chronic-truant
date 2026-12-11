@@ -34,13 +34,6 @@ public class HttpHistoryClient(HttpClient httpClient) : IHistoryClient
         return await ReadAsync<TeacherRuleSettings>(created, ct);
     }
 
-    public async Task RecordAsync(Guid semesterId, int day, Subject subject, bool asked, bool attended, CancellationToken ct)
-    {
-        using var response = await httpClient.PutAsJsonAsync(HistoryRoutes.RecordFor(semesterId, day, subject),
-            new RecordAskRequest(asked, attended), ct);
-        await response.EnsureSuccessAsync(ct);
-    }
-
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct) where T : class
     {
         await response.EnsureSuccessAsync(ct);

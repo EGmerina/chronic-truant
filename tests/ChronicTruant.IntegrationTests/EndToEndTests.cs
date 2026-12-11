@@ -6,11 +6,15 @@ using ChronicTruant.IntegrationTests.Infrastructure;
 using ChronicTruant.Simulation;
 using ChronicTruant.StudentStrategy;
 using ChronicTruant.Student.Teachers;
+using ChronicTruant.HistoryService.Storage;
+using ChronicTruant.Teachers;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
 namespace ChronicTruant.IntegrationTests;
 
-/// <summary>Студент → 6 сервисов преподавателей → сервис истории → PostgreSQL, всё по HTTP.</summary>
+/// <summary>Студент → 6 сервисов преподавателей → очередь PostgreSQL → сервис истории.</summary>
 public class EndToEndTests : IClassFixture<PostgresFixture>
 {
     private const int Days = 40;
@@ -113,6 +117,46 @@ public class EndToEndTests : IClassFixture<PostgresFixture>
 
         var record = Assert.Single(await GetRecordsAsync(system, session.Id));
         Assert.All(replies, asked => Assert.Equal(record.Asked, asked));
+    }
+
+    [Fact]
+    public async Task QueuedDay_ReturnsImmediately_AndNextDayWaitsForHistory()
+    {
+        string database = $"queue_{Guid.NewGuid():N}";
+        using var system = new TestSystem(_postgres, _baseSeed, database, startConsumer: false);
+        using var history = system.History.CreateClient();
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+        var ct = deadline.Token;
+
+        var session = await system.OpenSessionAsync(new AlwaysAttendStrategy(), new StudentHistory());
+        using var calculus = await history.PutAsJsonAsync(HistoryRoutes.RuleFor(session.Id, Subject.Calculus),
+            new TeacherRuleSettings(RuleType.YesterdayAskedRule, SubjectA: Subject.English), ct);
+        calculus.EnsureSuccessStatusCode();
+        using var english = await history.PutAsJsonAsync(HistoryRoutes.RuleFor(session.Id, Subject.English),
+            new TeacherRuleSettings(RuleType.RandomRule, Seed: 1, AskProbability: 1), ct);
+        english.EnsureSuccessStatusCode();
+
+        await session.SimulateNextDayAsync(ct);
+        Assert.True(await system.Teachers.AttendLessonAsync(session.Id, Subject.English, 1, true, ct));
+        var conflict = await Assert.ThrowsAsync<HttpRequestException>(() =>
+            system.Teachers.AttendLessonAsync(session.Id, Subject.English, 1, false, ct));
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+
+        using (var scope = system.History.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<HistoryDbContext>();
+            Assert.Equal(6, await db.LessonQueue.CountAsync(ct));
+            Assert.False(await db.AskRecords.AnyAsync(ct));
+        }
+
+        // Матанализ второго дня зависит именно от вчерашнего английского.
+        var next = system.Teachers.AttendLessonAsync(session.Id, Subject.Calculus, 2, true, ct);
+        Assert.NotSame(next, await Task.WhenAny(next, Task.Delay(150, ct)));
+
+        using var recovered = _postgres.CreateHistoryService(database);
+        using var recoveredClient = recovered.CreateClient();
+        Assert.True(await next);
+        Assert.Equal(7, (await GetRecordsAsync(system, session.Id)).Count);
     }
 
     [Theory]

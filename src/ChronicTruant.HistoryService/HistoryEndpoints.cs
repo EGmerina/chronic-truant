@@ -1,3 +1,4 @@
+using ChronicTruant.LessonQueue;
 using ChronicTruant.Contracts;
 using ChronicTruant.History;
 using ChronicTruant.HistoryService.Storage;
@@ -24,61 +25,24 @@ public static class HistoryEndpoints
         int day,
         Subject subject,
         RecordAskRequest request,
+        ILessonPublisher publisher,
         HistoryDbContext db,
-        CancellationToken cancellationToken)
+        CancellationToken ct)
     {
-        if (day < 1)
-        {
-            return Results.Problem("День должен быть не меньше 1.", statusCode: StatusCodes.Status400BadRequest);
-        }
-
-        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-        // Запись ответа и завершение дня должны пережить перезапуск как одна операция.
-        SemesterEntity? semester = await db.LockSemesterAsync(semesterId, cancellationToken);
-        if (semester is null)
-        {
-            return Results.Problem("Семестр не найден.", statusCode: StatusCodes.Status404NotFound);
-        }
         if (request.Attended is not bool attended)
+            return Results.BadRequest("Для сохранения прогресса нужна посещаемость.");
+
+        try
         {
-            return Results.Problem("Для сохранения прогресса нужна посещаемость.", statusCode: StatusCodes.Status400BadRequest);
+            await publisher.PublishAsync(semesterId, day, subject, request.Asked, attended, ct);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is { } status)
+        {
+            return Results.Problem(ex.Message, statusCode: (int)status);
         }
 
-        List<AskRecordEntity> lessons = await db.AskRecords
-            .Where(r => r.SemesterId == semesterId && r.Day == day).ToListAsync(cancellationToken);
-        var existing = lessons.Find(r => r.Subject == subject);
-        if (existing is not null)
-        {
-            return existing.Asked == request.Asked && existing.Attended == attended
-                ? Results.NoContent()
-                : Results.Problem("Для этой пары уже записан другой результат.", statusCode: StatusCodes.Status409Conflict);
-        }
-
-        if (semester.IsFinished || day != semester.CompletedDays + 1 || (int)subject != lessons.Count)
-        {
-            return Results.Problem("Пара не соответствует текущему дню и расписанию семестра.", statusCode: StatusCodes.Status409Conflict);
-        }
-
-        var record = new AskRecordEntity
-        {
-            SemesterId = semesterId, Day = day, Subject = subject, Asked = request.Asked, Attended = attended
-        };
-        db.AskRecords.Add(record);
-        lessons.Add(record);
-        bool expelled = SemesterRules.IsExpelled(attended, request.Asked);
-        if (expelled || lessons.Count == Enum.GetValues<Subject>().Length)
-        {
-            int skippedLessons = lessons.Count(r => r.Attended == false);
-            int pleasure = semester.Parameters.PleasureForDay(skippedLessons);
-            semester.TotalPleasure = SemesterRules.TotalAfterDay(semester.TotalPleasure, pleasure, expelled);
-            semester.CompletedDays = day;
-            semester.IsExpelled = expelled;
-            semester.IsFinished = SemesterRules.IsFinished(day, semester.Parameters.SemesterDays, expelled);
-        }
-
-        await db.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return Results.NoContent();
+        var pending = db.LessonQueue.Where(m => m.SemesterId == semesterId && m.Day == day && m.Subject == subject);
+        return await QueueReadiness.WaitAsync(pending, ct) ? Results.NoContent() : QueueReadiness.Timeout();
     }
 
     private static async Task<IResult> GetLessonAsync(Guid semesterId, int day, Subject subject,
@@ -116,6 +80,10 @@ public static class HistoryEndpoints
             return Results.Ok(new YesterdayResponse(subject, yesterday, Asked: false));
         }
 
+        var pending = db.LessonQueue.Where(m => m.SemesterId == semesterId && m.Day <= yesterday);
+        if (!await QueueReadiness.WaitAsync(pending, cancellationToken))
+            return QueueReadiness.Timeout();
+
         AskRecordEntity? record = await db.AskRecords
             .AsNoTracking()
             .FirstOrDefaultAsync(
@@ -135,6 +103,9 @@ public static class HistoryEndpoints
         HistoryDbContext db,
         CancellationToken cancellationToken)
     {
+        if (!await QueueReadiness.WaitAsync(db.LessonQueue.Where(m => m.SemesterId == semesterId), cancellationToken))
+            return QueueReadiness.Timeout();
+
         List<AskRecordEntity> records = await db.AskRecords
             .AsNoTracking()
             .Where(r => r.SemesterId == semesterId)

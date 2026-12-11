@@ -1,8 +1,12 @@
 <Solution>
   <Folder Name="/src/">
-    <Project Path="src/ChronicTruant/ChronicTruant.csproj" />
+    <Project Path="src/ChronicTruant.Core/ChronicTruant.Core.csproj" />
+    <Project Path="src/ChronicTruant.HistoryService/ChronicTruant.HistoryService.csproj" />
+    <Project Path="src/ChronicTruant.Student/ChronicTruant.Student.csproj" />
+    <Project Path="src/ChronicTruant.TeacherService/ChronicTruant.TeacherService.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ChronicTruant.IntegrationTests/ChronicTruant.IntegrationTests.csproj" />
     <Project Path="tests/ChronicTruant.Tests/ChronicTruant.Tests.csproj" />
   </Folder>
 </Solution>

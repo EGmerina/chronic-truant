@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <ItemGroup>
+    <ProjectReference Include="../ChronicTruant.Core/ChronicTruant.Core.csproj" />
+  </ItemGroup>
+
+</Project>

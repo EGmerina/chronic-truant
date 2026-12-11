@@ -1,9 +1,7 @@
 using ChronicTruant.History;
-using ChronicTruant.Simulation;
 using ChronicTruant.StudentStrategy;
 using ChronicTruant.Teachers;
 using ChronicTruant.Tests.Fakes;
-using Microsoft.Extensions.Options;
 
 namespace ChronicTruant.Tests;
 
@@ -14,7 +12,7 @@ public class RuleGuessingStrategyTests
 
     private static readonly Subject[] Subjects = HistoryBuilder.Subjects;
 
-    private readonly RuleGuessingStrategy _strategy = new(Options.Create(new SimulationOptions()));
+    private readonly RuleGuessingStrategy _strategy = new();
 
     [Fact]
     public void EmptyHistory_AttendsEverything()

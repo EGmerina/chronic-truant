@@ -64,6 +64,23 @@ public class RecordingWriter : IWriter
     public void WriteStoppedByUser()
     {
     }
+
+    public void WriteSemesterStarted(Guid semesterId, int? resumedAfterDay)
+    {
+    }
+
+    public void WriteSemesterFinished(SimulationProgress progress)
+    {
+        Finished = progress;
+    }
+
+    public void WriteServiceError(string error)
+    {
+        ServiceError = error;
+    }
+
+    public SimulationProgress? Finished { get; private set; }
+    public string? ServiceError { get; private set; }
 }
 
 public class FakeLifetime : IHostApplicationLifetime

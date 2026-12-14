@@ -15,7 +15,7 @@ services:
   postgres:
     image: postgres:17
     environment:
-      POSTGRES_DB: chronic_truant
+      POSTGRES_DB: history
       POSTGRES_USER: chronic_truant
       POSTGRES_PASSWORD: chronic_truant
     ports:
@@ -23,7 +23,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U chronic_truant"]
+      test: ["CMD-SHELL", "pg_isready -U chronic_truant -d postgres"]
       interval: 2s
       timeout: 3s
       retries: 20

@@ -53,16 +53,18 @@ public class SimulationWorker : BackgroundService
             _writer.WriteDayResult(progress.Day, progress.Result);
             _writer.WriteProgress(progress);
 
-            if (session.IsFinished)
+            if (!session.IsFinished)
             {
-                if (!progress.Result.Expelled)
-                {
-                    _writer.WriteSemesterFinished(progress);
-                }
-
-                _applicationLifetime.StopApplication();
-                return;
+                continue;
             }
+
+            if (!progress.Result.Expelled)
+            {
+                _writer.WriteSemesterFinished(progress);
+            }
+
+            _applicationLifetime.StopApplication();
+            return;
         }
     }
 
